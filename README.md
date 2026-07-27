@@ -105,3 +105,39 @@ Trading (all require `confirm=true`, submit real orders):
 - `modify_order(order_id, symbol, side, quantity, order_type="limit", limit_price=None, stop_price=None, time_in_force="gtc", confirm=False)`
   — Robinhood has no true in-place order modification, so this cancels the
   existing order and places a new one with the given parameters.
+
+## Options trading: `robinhood_options_agent.py`
+
+This is a separate, standalone script, unrelated to `server.py` above. Where
+`server.py` is a local MCP server built on `robin_stocks`, this script talks
+to **Robinhood's own hosted Agentic Trading MCP server**
+(`https://agent.robinhood.com/mcp/trading`) through the [Anthropic Messages
+API's MCP connector](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector),
+to open and close single-leg options positions.
+
+It requires its own credentials, separate from the `.env` used by the
+stdio server:
+
+- `ANTHROPIC_API_KEY` — your Anthropic API key.
+- `RH_MCP_TOKEN` — an OAuth access token for `agent.robinhood.com`. The
+  Anthropic MCP connector does not perform the OAuth flow for you; see the
+  module docstring in `robinhood_options_agent.py` for how to obtain one
+  with the MCP inspector, and note that it expires and must be refreshed.
+- `RH_AGENTIC_ACCOUNT` — the Robinhood account number with
+  `agentic_allowed=true`.
+
+Install its extra dependency and run:
+
+```bash
+pip install -r requirements.txt
+.venv/bin/python robinhood_options_agent.py
+```
+
+The guardrails that matter here live in the code, not the prompt: a hard
+`MAX_CONTRACTS` cap, limit-orders-only, explicit per-call tool allowlists
+(a review call is physically unable to reach `place_option_order` because
+that tool isn't in its allowlist), and a two-phase review-then-confirm flow
+before anything is placed. Read the module docstring and the guardrail
+constants at the top of the file before using it — as with `server.py`,
+trading tools submit real orders with real money, and there is no dry-run
+mode.
